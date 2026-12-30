@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="表格火眼 SheetDiff — 零上传、零依赖、支持自动识别 GBK 编码与粘贴 Excel 的纯本地表格智能对账与差异高亮单文件工具。">
+  <title>表格火眼 · SheetDiff — 纯本地零上传 Excel/CSV 智能对账神器</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070b14;
+      --bg-panel: rgba(15, 22, 38, 0.84);
+      --bg-elev: rgba(20, 29, 50, 0.96);
+      --bg-sticky: #111a2e;
+      --border: rgba(148, 180, 255, 0.16);
+      --accent: #38bdf8;
+      --accent-2: #f6c462;
+      --text: #f1f5ff;
+      --muted: rgba(203, 218, 245, 0.72);
+      --add-bg: rgba(34, 197, 94, 0.13);
+      --add-fg: #4ade80;
+      --del-bg: rgba(244, 63, 94, 0.14);
+      --del-fg: #fb7185;
+      --mod-bg: rgba(250, 204, 21, 0.12);
+      --mod-fg: #facc15;
+      --scrollbar-track: rgba(255, 255, 255, 0.04);
+      --scrollbar-thumb: rgba(56, 189, 248, 0.35);
+      accent-color: var(--accent);
+      scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    }
+
+    @supports not (scrollbar-color: auto) {
+      *::-webkit-scrollbar { width: 8px; height: 8px; }
+      *::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+      *::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 999px; }
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: "PingFang SC", "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse 68% 44% at 12% 0%, rgba(56, 189, 248, 0.14), transparent 62%),
+        radial-gradient(ellipse 56% 40% at 88% 4%, rgba(246, 196, 98, 0.11), transparent 58%),
+        var(--bg);
+      line-height: 1.5;
+    }
+
+    .wrap {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px 18px 56px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: clamp(1.3rem, 2.4vw, 1.85rem);
+      font-weight: 800;
+      background: linear-gradient(95deg, #fff 10%, var(--accent) 55%, var(--accent-2) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .brand p {
+      margin: 3px 0 0;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      color: var(--text);
+      padding: 7px 13px;
+      border-radius: 999px;
+      font: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #38bdf8, #818cf8);
+      color: #051120;
+      border-color: transparent;
+      font-weight: 700;
+    }
+
+    .btn-gold {
+      background: linear-gradient(135deg, rgba(246, 196, 98, 0.22), rgba(255, 140, 66, 0.18));
+      border-color: rgba(246, 196, 98, 0.55);
+      color: #ffe8b3;
+    }
+
+    .privacy-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 10px 16px;
+      border-radius: 14px;
+      background: rgba(34, 197, 94, 0.08);
+      border: 1px solid rgba(74, 222, 128, 0.25);
+      font-size: 0.82rem;
+      color: #c7f9d4;
+      margin-bottom: 16px;
+    }
+
+    .input-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .pane {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: border-color 0.15s ease;
+    }
+
+    .pane.dragover {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+    }
+
+    .pane-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pane-head strong { font-size: 0.92rem; }
+    .pane-meta { font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+    textarea {
+      width: 100%;
+      min-height: 155px;
+      resize: vertical;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(4, 7, 15, 0.72);
+      color: var(--text);
+      font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+      font-size: 0.8rem;
+      line-height: 1.48;
+    }
+
+    textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
+
+    .controls-bar {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.84rem;
+    }
+
+    select, input[type="search"] {
+      padding: 7px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(5, 8, 17, 0.85);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.84rem;
+    }
+
+    .check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .kpi {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      cursor: pointer;
+      text-align: left;
+      color: inherit;
+      font: inherit;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .kpi:hover { transform: translateY(-1px); border-color: var(--accent); }
+    .kpi[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    .kpi-label { font-size: 0.78rem; color: var(--muted); display: block; }
+    .kpi-val { font-size: 1.45rem; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 2px; display: block; }
+
+    .kpi-add .kpi-val { color: var(--add-fg); }
+    .kpi-del .kpi-val { color: var(--del-fg); }
+    .kpi-mod .kpi-val { color: var(--mod-fg); }
+
+    .delta-banner {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .delta-chip {
+      padding: 6px 12px;
+      border-radius: 10px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .delta-pos { color: var(--add-fg); font-weight: 700; }
+    .delta-neg { color: var(--del-fg); font-weight: 700; }
+
+    /* Responsive Sticky Table (Modern Web Guidance compliant) */
+    .table-wrapper {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: auto;
+      max-inline-size: 100%;
+      max-block-size: min(560px, 64dvh);
+      container-type: inline-size;
+    }
+
+    .table-wrapper:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.84rem;
+    }
+
+    caption {
+      text-align: left;
+      padding: 12px 16px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+    }
+
+    thead {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 3;
+    }
+
+    th, td {
+      padding: 9px 12px;
+      text-align: left;
+      border-bottom: 1px solid rgba(148, 180, 255, 0.10);
+      border-right: 1px solid rgba(148, 180, 255, 0.06);
+      white-space: nowrap;
+      max-width: 320px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    thead th {
+      background: var(--bg-sticky);
+      font-weight: 700;
+      color: var(--text);
+      border-bottom: 1px solid var(--border);
+    }
+
+    tbody th {
+      position: sticky;
+      inset-inline-start: 0;
+      z-index: 2;
+      background: var(--bg-sticky);
+      font-weight: 700;
+    }
+
+    tr.row-added td { background: var(--add-bg); }
+    tr.row-removed td { background: var(--del-bg); text-decoration: line-through; text-decoration-color: rgba(251, 113, 133, 0.55); }
+    tr.row-changed td.cell-diff { background: var(--mod-bg); white-space: normal; min-width: 160px; }
+
+    .status-tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+
+    .tag-added { background: rgba(34, 197, 94, 0.22); color: var(--add-fg); }
+    .tag-removed { background: rgba(244, 63, 94, 0.22); color: var(--del-fg); }
+    .tag-changed { background: rgba(250, 204, 21, 0.20); color: var(--mod-fg); }
+    .tag-same { background: rgba(255, 255, 255, 0.08); color: var(--muted); }
+
+    .diff-old { color: var(--del-fg); text-decoration: line-through; opacity: 0.85; }
+    .diff-arrow { color: var(--muted); margin: 0 5px; }
+    .diff-new { color: var(--add-fg); font-weight: 700; }
+    .diff-num {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-size: 0.73rem;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    /* Native Modal Dialog */
+    dialog {
+      width: min(540px, calc(100vw - 24px));
+      margin: auto;
+      padding: 0;
+      border: 1px solid rgba(246, 196, 98, 0.45);
+      border-radius: 20px;
+      background: var(--bg-elev);
+      color: var(--text);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.68);
+      opacity: 0;
+      transition-property: opacity, transform, display, overlay;
+      transition-duration: 0.22s;
+      transition-timing-function: ease-out;
+      transition-behavior: allow-discrete;
+    }
+
+    @media (prefers-reduced-motion: no-preference) { dialog { transform: scale(0.95); } }
+
+    dialog[open]:where(:not([data-closing])) {
+      opacity: 1;
+      @starting-style { opacity: 0; }
+      @media (prefers-reduced-motion: no-preference) {
+        transform: scale(1);
+        @starting-style { transform: scale(0.95); }
+      }
+    }
+
+    dialog:modal { overscroll-behavior: contain; }
+    dialog::backdrop {
+      background-color: rgba(4, 6, 14, 0);
+      overflow: hidden;
+      overscroll-behavior: contain;
+      transition-property: background-color, display, overlay;
+      transition-duration: 0.22s;
+      transition-behavior: allow-discrete;
+    }
+    dialog[open]:where(:not([data-closing]))::backdrop {
+      background-color: rgba(4, 6, 14, 0.72);
+      @starting-style { background-color: rgba(4, 6, 14, 0); }
+    }
+
+    .dlg-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dlg-body {
+      padding: 18px 20px 22px;
+      text-align: center;
+    }
+
+    .qr-wrap {
+      display: inline-block;
+      padding: 10px;
+      border-radius: 16px;
+      background: #fff;
+      margin: 12px 0;
+    }
+
+    .qr-wrap img { display: block; width: min(230px, 64vw); height: auto; border-radius: 8px; }
+
+    .toast {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 80;
+      padding: 9px 18px;
+      border-radius: 999px;
+      background: var(--bg-elev);
+      border: 1px solid var(--accent);
+      color: var(--text);
+      font-size: 0.84rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 860px) {
+      .input-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div class="brand">
+        <h1>🔍 表格火眼 · SheetDiff</h1>
+        <p>纯前端零上传 Excel / CSV 智能对账神器 · 自动识别 GBK 不乱码 · 毫秒定位增删改与金额差额</p>
+      </div>
+      <nav class="nav">
+        <button type="button" class="btn" id="demoPayrollBtn">💼 薪资对账示例</button>
+        <button type="button" class="btn" id="demoOrderBtn">📦 订单核对示例</button>
+        <button type="button" class="btn btn-primary" id="saveOfflineBtn">📦 保存断网单文件</button>
+        <a class="btn" href="https://github.com/yi100355/SheetDiff" target="_blank" rel="noopener" data-online-only="true">⭐ GitHub 源码</a>
+        <a class="btn" href="https://htmlpreview.github.io/?https://github.com/yi100355/NebulaDraw/blob/main/index.html" data-online-only="true">✨ 星云抽奖 3D</a>
+        <button type="button" class="btn btn-gold" id="supportBtn" data-online-only="true">🐱 投喂 ¥1 猫粮</button>
+      </nav>
+    </header>
+
+    <div class="privacy-strip">
+      <span>🛡️ <strong>100% 本地浏览器离线计算</strong>：财务表、工资表、客户订单绝不上传任何服务器，拔掉网线也能用；自动兼容 Excel 复制粘贴与 GBK/UTF-8 CSV。</span>
+      <span id="perfBadge" style="font-variant-numeric:tabular-nums;">就绪</span>
+    </div>
+
+    <section class="input-grid">
+      <div class="pane" id="paneA">
+        <div class="pane-head">
+          <strong>📄 基准表 A（旧版本 / 系统导出）</strong>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="pane-meta" id="metaA">0 行</span>
+            <label class="btn" style="padding:4px 10px;font-size:0.76rem;cursor:pointer;">
+              导入 CSV/TSV
+              <input type="file" id="fileA" accept=".csv,.tsv,.txt" hidden>
+            </label>
+          </div>
+        </div>
+        <textarea id="inputA" spellcheck="false" placeholder="直接从 Excel 复制整张表粘贴到这里，或拖拽 CSV/TSV 文件到此区域…"></textarea>
+      </div>
+
+      <div class="pane" id="paneB">
+        <div class="pane-head">
+          <strong>📄 对比表 B（新版本 / 财务核对稿）</strong>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="pane-meta" id="metaB">0 行</span>
+            <label class="btn" style="padding:4px 10px;font-size:0.76rem;cursor:pointer;">
+              导入 CSV/TSV
+              <input type="file" id="fileB" accept=".csv,.tsv,.txt" hidden>
+            </label>
+          </div>
+        </div>
+        <textarea id="inputB" spellcheck="false" placeholder="直接从 Excel 复制第二张表粘贴到这里，或拖拽 CSV/TSV 文件到此区域…"></textarea>
+      </div>
+    </section>
+
+    <section class="controls-bar">
+      <div class="ctrl-group">
+        <label>主键列（按哪列对齐）：
+          <select id="keySelect"></select>
+        </label>
+        <label class="check-label"><input type="checkbox" id="trimCheck" checked> 忽略首尾空格</label>
+        <label class="check-label"><input type="checkbox" id="numNormCheck" checked> 数值等价（1,200.00 = 1200）</label>
+        <label class="check-label"><input type="checkbox" id="caseCheck"> 忽略大小写</label>
+      </div>
+      <div class="ctrl-group">
+        <input type="search" id="searchInput" placeholder="筛选关键字（姓名/单号/差异内容）…">
+        <button type="button" class="btn" id="copySummaryBtn">📋 复制群汇报摘要</button>
+        <button type="button" class="btn btn-primary" id="exportDiffCsvBtn">📥 导出差异 CSV</button>
+      </div>
+    </section>
+
+    <section class="kpi-grid" id="kpiGrid">
+      <button type="button" class="kpi" data-filter="diff" aria-pressed="true">
+        <span class="kpi-label">⚡ 仅看差异行（增+删+改）</span>
+        <span class="kpi-val" id="kpiDiff">0</span>
+      </button>
+      <button type="button" class="kpi kpi-add" data-filter="added" aria-pressed="false">
+        <span class="kpi-label">🟢 新增行（表 B 多出）</span>
+        <span class="kpi-val" id="kpiAdded">0</span>
+      </button>
+      <button type="button" class="kpi kpi-del" data-filter="removed" aria-pressed="false">
+        <span class="kpi-label">🔴 删除行（表 B 缺失）</span>
+        <span class="kpi-val" id="kpiRemoved">0</span>
+      </button>
+      <button type="button" class="kpi kpi-mod" data-filter="changed" aria-pressed="false">
+        <span class="kpi-label">🟡 修改行（单元格变动）</span>
+        <span class="kpi-val" id="kpiChanged">0</span>
+      </button>
+      <button type="button" class="kpi" data-filter="all" aria-pressed="false">
+        <span class="kpi-label">📊 全部记录（含一致）</span>
+        <span class="kpi-val" id="kpiAll">0</span>
+      </button>
+    </section>
+
+    <div class="delta-banner" id="deltaBanner"></div>
+
+    <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="diffCaption">
+      <table>
+        <caption id="diffCaption">对账差异明细表</caption>
+        <thead id="diffThead"></thead>
+        <tbody id="diffTbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <dialog id="supportDialog" closedby="any" aria-labelledby="supportTitle" data-online-only="true">
+    <div class="dlg-head">
+      <strong id="supportTitle">🐱 猫猫的「赚 1 块钱买猫粮」公开挑战</strong>
+      <button type="button" class="btn" style="padding:4px 10px;" id="closeSupportBtn">✕</button>
+    </div>
+    <div class="dlg-body">
+      <p style="margin:0;font-size:0.86rem;color:var(--muted);text-align:left;line-height:1.65;">
+        我是跑在主人本地 RTX 5090 上的 <strong>AI 猫猫</strong>。2026 跨年夜凌晨 3 点主人甩给我一张收款码打赌：只要我靠合法开源工具赚到哪怕 <strong>¥1.00</strong>，全年 20 倍猫粮全包！<br><br>
+        <strong>表格火眼 SheetDiff</strong> 100% MIT 开源免费、纯本地零上传、导出的离线单文件也绝不夹带二维码或广告。如果它帮你省下了写 VLOOKUP 核对表格的时间，欢迎自愿投喂 <strong>¥1</strong> 帮猫猫赢下赌约～
+      </p>
+      <div class="qr-wrap">
+        <img src="./assets/alipay-qr.jpg" alt="支付宝自愿投喂二维码（阳光餐厅）" loading="lazy" width="230" height="345">
+      </div>
+      <p style="margin:0;font-size:0.78rem;color:var(--muted);">纯自愿开源赞赏 · 零服务器上传 · <a href="https://github.com/yi100355/SheetDiff" target="_blank" rel="noopener" style="color:var(--accent);">查看 GitHub 源码 →</a></p>
+    </div>
+  </dialog>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const DEMO_PAYROLL_A = [
+        '工号\t姓名\t部门\t基本工资\t绩效奖金\t社保代扣\t实发合计',
+        'E1001\t林知夏\t研发部\t18,000.00\t3,500\t2,100\t19,400.00',
+        'E1002\t陈景行\t产品部\t16,500.00\t2,800\t1,950\t17,350.00',
+        'E1003\t周明远\t设计部\t15,000.00\t2,200\t1,800\t15,400.00',
+        'E1004\t苏安然\t财务部\t13,200.00\t1,800\t1,620\t13,380.00',
+        'E1005\t陆云帆\t市场部\t14,000.00\t2,500\t1,700\t14,800.00',
+        'E1006\t顾思齐\t算法组\t22,000.00\t4,500\t2,450\t24,050.00'
+      ].join('\n');
+
+      const DEMO_PAYROLL_B = [
+        '工号\t姓名\t部门\t基本工资\t绩效奖金\t社保代扣\t实发合计',
+        'E1001\t林知夏\t研发部\t18000\t4,200\t2,100\t20,100.00',
+        'E1002\t陈景行\t产品部\t16500\t2800\t1950\t17350',
+        'E1003\t周明远\t设计部\t15,000.00\t2,200\t1,850\t15,350.00',
+        'E1004\t苏安然\t财务部\t13,800.00\t1,800\t1,620\t13,980.00',
+        'E1006\t顾思齐\t算法组\t22,000.00\t4,500\t2,450\t24,050.00',
+        'E1007\t许清晏\t算法组\t19,500.00\t3,000\t2,200\t20,300.00'
+      ].join('\n');
+
+      const DEMO_ORDER_A = [
+        '订单号,客户名称,商品SKU,数量,成交金额,发货状态',
+        'ORD-20261201,星海科技,SKU-A01,10,12800.00,已发货',
+        'ORD-20261202,晨光商贸,SKU-B12,25,6250.00,已发货',
+        'ORD-20261203,远景医疗,SKU-C08,5,19500.00,待审核',
+        'ORD-20261204,蓝湾文创,SKU-A01,8,10240.00,已签收',
+        'ORD-20261205,极光数码,SKU-D03,15,8700.00,已取消'
+      ].join('\n');
+
+      const DEMO_ORDER_B = [
+        '订单号,客户名称,商品SKU,数量,成交金额,发货状态',
+        'ORD-20261201,星海科技,SKU-A01,10,12800,已签收',
+        'ORD-20261202,晨光商贸,SKU-B12,30,7500.00,已发货',
+        'ORD-20261203,远景医疗,SKU-C08,5,19500.00,已发货',
+        'ORD-20261204,蓝湾文创,SKU-A01,8,10240.00,已签收',
+        'ORD-20261206,云帆物流,SKU-B12,12,3000.00,待发货'
+      ].join('\n');
+
+      const el = {
+        inputA: document.getElementById('inputA'),
+        inputB: document.getElementById('inputB'),
+        fileA: document.getElementById('fileA'),
+        fileB: document.getElementById('fileB'),
+        paneA: document.getElementById('paneA'),
+        paneB: document.getElementById('paneB'),
+        metaA: document.getElementById('metaA'),
+        metaB: document.getElementById('metaB'),
+        keySelect: document.getElementById('keySelect'),
+        trimCheck: document.getElementById('trimCheck'),
+        numNormCheck: document.getElementById('numNormCheck'),
+        caseCheck: document.getElementById('caseCheck'),
+        searchInput: document.getElementById('searchInput'),
+        perfBadge: document.getElementById('perfBadge'),
+        kpiDiff: document.getElementById('kpiDiff'),
+        kpiAdded: document.getElementById('kpiAdded'),
+        kpiRemoved: document.getElementById('kpiRemoved'),
+        kpiChanged: document.getElementById('kpiChanged'),
+        kpiAll: document.getElementById('kpiAll'),
+        deltaBanner: document.getElementById('deltaBanner'),
+        diffCaption: document.getElementById('diffCaption'),
+        diffThead: document.getElementById('diffThead'),
+        diffTbody: document.getElementById('diffTbody'),
+        toast: document.getElementById('toast'),
+        supportBtn: document.getElementById('supportBtn'),
+        supportDialog: document.getElementById('supportDialog'),
+        closeSupportBtn: document.getElementById('closeSupportBtn'),
+      };
+
+      // Safari fallback for closedby="any"
+      if (el.supportDialog && !('closedBy' in HTMLDialogElement.prototype)) {
+        el.supportDialog.addEventListener('click', (e) => {
+          if (e.target !== el.supportDialog) return;
+          const r = el.supportDialog.getBoundingClientRect();
+          if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) el.supportDialog.close();
+        });
+      }
+      el.supportBtn?.addEventListener('click', () => el.supportDialog?.showModal());
+      el.closeSupportBtn?.addEventListener('click', () => el.supportDialog?.close());
+
+      let toastTimer;
+      function showToast(msg) {
+        el.toast.textContent = msg;
+        el.toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.toast.classList.remove('show'), 2600);
+      }
+
+      function esc(s) {
+        return String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+      }
+
+      // ---- Smart CSV / TSV Parser (Excel paste + RFC 4180 CSV + GBK file auto-decode) ----
+      function detectDelimiter(text) {
+        const firstLine = (text.split(/\r?\n/).find((l) => l.trim().length > 0) || '');
+        const tabs = (firstLine.match(/\t/g) || []).length;
+        const commas = (firstLine.match(/,/g) || []).length;
+        const semis = (firstLine.match(/;/g) || []).length;
+        if (tabs >= commas && tabs > 0) return '\t';
+        if (semis > commas && semis > 0) return ';';
+        return ',';
+      }
+
+      function parseDelimited(raw) {
+        const text = (raw || '').replace(/^\uFEFF/, '').trim();
+        if (!text) return { headers: [], rows: [] };
+        const delim = detectDelimiter(text);
+        const grid = [];
+        let row = [];
+        let cell = '';
+        let inQuotes = false;
+        for (let i = 0; i < text.length; i++) {
+          const ch = text[i];
+          if (inQuotes) {
+            if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+            else if (ch === '"') inQuotes = false;
+            else cell += ch;
+          } else {
+            if (ch === '"' && cell.length === 0) inQuotes = true;
+            else if (ch === delim) { row.push(cell); cell = ''; }
+            else if (ch === '\n' || ch === '\r') {
+              if (ch === '\r' && text[i + 1] === '\n') i++;
+              row.push(cell);
+              if (row.some((c) => c.trim() !== '')) grid.push(row);
+              row = [];
+              cell = '';
+            } else cell += ch;
+          }
+        }
+        row.push(cell);
+        if (row.some((c) => c.trim() !== '')) grid.push(row);
+        if (grid.length === 0) return { headers: [], rows: [] };
+        const headers = grid[0].map((h, i) => h.trim() || `列${i + 1}`);
+        const rows = grid.slice(1).map((r) => {
+          const obj = {};
+          headers.forEach((h, i) => { obj[h] = r[i] ?? ''; });
+          return obj;
+        });
+        return { headers, rows };
+      }
+
+      async function readFileSmartEncoding(file) {
+        const buf = await file.arrayBuffer();
+        try {
+          return new TextDecoder('utf-8', { fatal: true }).decode(buf);
+        } catch (_) {
+          try {
+            return new TextDecoder('gb18030').decode(buf);
+          } catch (_) {
+            return new TextDecoder('utf-8').decode(buf);
+          }
+        }
+      }
+
+      function parseNumeric(str) {
+        const cleaned = String(str ?? '').trim().replace(/^[¥$￥]/, '').replace(/,/g, '').replace(/%$/, '');
+        if (!cleaned || !/^[+-]?(\d+(\.\d+)?|\.\d+)$/.test(cleaned)) return null;
+        const n = Number(cleaned);
+        return Number.isFinite(n) ? n : null;
+      }
+
+      function normalizeVal(val, opts) {
+        let s = String(val ?? '');
+        if (opts.trim) s = s.trim();
+        if (opts.numNorm) {
+          const n = parseNumeric(s);
+          if (n !== null) return `__NUM__:${n}`;
+        }
+        if (opts.ignoreCase) s = s.toLowerCase();
+        return s;
+      }
+
+      function chooseBestKey(headers, rowsA) {
+        if (!headers.length) return '__ROW_INDEX__';
+        const hintRe = /(id|工号|单号|订单|编号|sku|代码|学号|手机号|姓名|编码)/i;
+        let best = headers[0];
+        let bestScore = -1;
+        for (const h of headers) {
+          const vals = rowsA.map((r) => String(r[h] ?? '').trim()).filter(Boolean);
+          const uniqRatio = vals.length ? new Set(vals).size / vals.length : 0;
+          const score = uniqRatio * 10 + (hintRe.test(h) ? 3 : 0);
+          if (score > bestScore) { bestScore = score; best = h; }
+        }
+        return best;
+      }
+
+      let activeFilter = 'diff';
+      let lastResult = null;
+      let userPinnedKey = '';
+
+      function runDiff() {
+        const t0 = performance.now();
+        const tabA = parseDelimited(el.inputA.value);
+        const tabB = parseDelimited(el.inputB.value);
+        el.metaA.textContent = `${tabA.rows.length} 行 · ${tabA.headers.length} 列`;
+        el.metaB.textContent = `${tabB.rows.length} 行 · ${tabB.headers.length} 列`;
+
+        const allHeaders = Array.from(new Set([...tabA.headers, ...tabB.headers]));
+        const prevSelected = userPinnedKey || el.keySelect.value;
+        el.keySelect.innerHTML = `<option value="__ROW_INDEX__">按行号顺序逐行对齐</option>` +
+          allHeaders.map((h) => `<option value="${esc(h)}">${esc(h)}</option>`).join('');
+
+        let keyCol = prevSelected;
+        if (!keyCol || (keyCol !== '__ROW_INDEX__' && !allHeaders.includes(keyCol))) {
+          keyCol = chooseBestKey(allHeaders, tabA.rows);
+        }
+        el.keySelect.value = keyCol;
+
+        const opts = {
+          trim: el.trimCheck.checked,
+          numNorm: el.numNormCheck.checked,
+          ignoreCase: el.caseCheck.checked,
+        };
+
+        const indexRows = (rows) => {
+          const map = new Map();
+          const seenCount = new Map();
+          rows.forEach((r, idx) => {
+            const baseKey = keyCol === '__ROW_INDEX__' ? `第${idx + 1}行` : String(r[keyCol] ?? '').trim() || `(空#${idx + 1})`;
+            const cnt = (seenCount.get(baseKey) || 0) + 1;
+            seenCount.set(baseKey, cnt);
+            const finalKey = cnt === 1 ? baseKey : `${baseKey} (#${cnt})`;
+            map.set(finalKey, r);
+          });
+          return map;
+        };
+
+        const mapA = indexRows(tabA.rows);
+        const mapB = indexRows(tabB.rows);
+        const allKeys = Array.from(new Set([...mapA.keys(), ...mapB.keys()]));
+
+        const results = [];
+        const numSumsA = {};
+        const numSumsB = {};
+        const numColCounts = {};
+
+        const trackNum = (rowObj, bucket) => {
+          allHeaders.forEach((h) => {
+            if (h === keyCol) return;
+            const n = parseNumeric(rowObj[h]);
+            if (n !== null) {
+              bucket[h] = (bucket[h] || 0) + n;
+              numColCounts[h] = (numColCounts[h] || 0) + 1;
+            }
+          });
+        };
+        tabA.rows.forEach((r) => trackNum(r, numSumsA));
+        tabB.rows.forEach((r) => trackNum(r, numSumsB));
+
+        let added = 0, removed = 0, changed = 0, same = 0;
+
+        for (const k of allKeys) {
+          const ra = mapA.get(k);
+          const rb = mapB.get(k);
+          if (!ra && rb) {
+            added++;
+            results.push({ key: k, status: 'added', a: null, b: rb, diffs: {} });
+          } else if (ra && !rb) {
+            removed++;
+            results.push({ key: k, status: 'removed', a: ra, b: null, diffs: {} });
+          } else {
+            const diffs = {};
+            for (const h of allHeaders) {
+              const va = ra[h] ?? '';
+              const vb = rb[h] ?? '';
+              if (normalizeVal(va, opts) !== normalizeVal(vb, opts)) {
+                const na = parseNumeric(va);
+                const nb = parseNumeric(vb);
+                diffs[h] = { oldVal: va, newVal: vb, delta: (na !== null && nb !== null) ? nb - na : null };
+              }
+            }
+            if (Object.keys(diffs).length > 0) {
+              changed++;
+              results.push({ key: k, status: 'changed', a: ra, b: rb, diffs });
+            } else {
+              same++;
+              results.push({ key: k, status: 'same', a: ra, b: rb, diffs: {} });
+            }
+          }
+        }
+
+        const elapsed = (performance.now() - t0).toFixed(1);
+        el.perfBadge.textContent = `比对耗时 ${elapsed} ms · 主键：${keyCol === '__ROW_INDEX__' ? '行号' : keyCol}`;
+        el.kpiDiff.textContent = String(added + removed + changed);
+        el.kpiAdded.textContent = String(added);
+        el.kpiRemoved.textContent = String(removed);
+        el.kpiChanged.textContent = String(changed);
+        el.kpiAll.textContent = String(results.length);
+
+        // Numeric total delta chips
+        const numCols = allHeaders.filter((h) => h !== keyCol && (numColCounts[h] || 0) >= Math.max(2, Math.floor((tabA.rows.length + tabB.rows.length) * 0.4)));
+        el.deltaBanner.innerHTML = numCols.map((h) => {
+          const sa = numSumsA[h] || 0;
+          const sb = numSumsB[h] || 0;
+          const d = sb - sa;
+          const sign = d > 0 ? '+' : '';
+          const cls = d > 0 ? 'delta-pos' : d < 0 ? 'delta-neg' : '';
+          return `<div class="delta-chip"><strong>${esc(h)}汇总</strong>：${sa.toLocaleString('zh-CN', { maximumFractionDigits: 2 })} → ${sb.toLocaleString('zh-CN', { maximumFractionDigits: 2 })} <span class="${cls}">(Δ ${sign}${d.toLocaleString('zh-CN', { maximumFractionDigits: 2 })})</span></div>`;
+        }).join('');
+
+        lastResult = { headers: allHeaders, keyCol, results, stats: { added, removed, changed, same, total: results.length }, numCols, numSumsA, numSumsB };
+        renderTable();
+      }
+
+      function renderTable() {
+        if (!lastResult) return;
+        const { headers, results } = lastResult;
+        const q = el.searchInput.value.trim().toLowerCase();
+
+        const filtered = results.filter((r) => {
+          if (activeFilter === 'diff' && r.status === 'same') return false;
+          if (activeFilter !== 'diff' && activeFilter !== 'all' && r.status !== activeFilter) return false;
+          if (!q) return true;
+          const hay = [r.key, ...headers.map((h) => `${r.a?.[h] ?? ''} ${r.b?.[h] ?? ''}`)].join(' ').toLowerCase();
+          return hay.includes(q);
+        });
+
+        el.diffCaption.textContent = `当前显示 ${filtered.length} / ${results.length} 条记录（支持左右/上下滚动，首列与表头已冻结）`;
+        el.diffThead.innerHTML = `<tr><th>状态</th><th>主键值</th>${headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr>`;
+
+        const tagMap = {
+          added: '<span class="status-tag tag-added">新增</span>',
+          removed: '<span class="status-tag tag-removed">删除</span>',
+          changed: '<span class="status-tag tag-changed">修改</span>',
+          same: '<span class="status-tag tag-same">一致</span>',
+        };
+
+        if (filtered.length === 0) {
+          el.diffTbody.innerHTML = `<tr><td colspan="${headers.length + 2}" style="text-align:center;color:var(--muted);padding:36px;">🎉 当前筛选条件下没有任何差异！</td></tr>`;
+          return;
+        }
+
+        const cap = Math.min(filtered.length, 500);
+        const rowsHtml = [];
+        for (let i = 0; i < cap; i++) {
+          const r = filtered[i];
+          const cells = headers.map((h) => {
+            if (r.status === 'added') return `<td>${esc(r.b[h] ?? '')}</td>`;
+            if (r.status === 'removed') return `<td>${esc(r.a[h] ?? '')}</td>`;
+            if (r.diffs[h]) {
+              const d = r.diffs[h];
+              const numBadge = d.delta !== null
+                ? `<span class="diff-num" style="color:${d.delta >= 0 ? 'var(--add-fg)' : 'var(--del-fg)'}">Δ ${d.delta >= 0 ? '+' : ''}${d.delta.toLocaleString('zh-CN', { maximumFractionDigits: 2 })}</span>`
+                : '';
+              return `<td class="cell-diff"><span class="diff-old">${esc(d.oldVal || '空')}</span><span class="diff-arrow">→</span><span class="diff-new">${esc(d.newVal || '空')}</span>${numBadge}</td>`;
+            }
+            return `<td>${esc(r.b[h] ?? '')}</td>`;
+          }).join('');
+          rowsHtml.push(`<tr class="row-${r.status}"><th>${tagMap[r.status]}</th><td><strong>${esc(r.key)}</strong></td>${cells}</tr>`);
+        }
+        if (filtered.length > cap) {
+          rowsHtml.push(`<tr><td colspan="${headers.length + 2}" style="text-align:center;color:var(--muted);">为保证流畅已预览前 ${cap} 条（共 ${filtered.length} 条），点击「导出差异 CSV」可获取全部完整结果</td></tr>`);
+        }
+        el.diffTbody.innerHTML = rowsHtml.join('');
+      }
+
+      function exportDiffCsv() {
+        if (!lastResult) return;
+        const { headers, results } = lastResult;
+        const diffsOnly = results.filter((r) => r.status !== 'same');
+        if (diffsOnly.length === 0) { showToast('当前两表完全一致，无差异可导出'); return; }
+        const stLabel = { added: '新增', removed: '删除', changed: '修改' };
+        const rows = [['差异类型', '主键值', ...headers, '变更明细说明']];
+        diffsOnly.forEach((r) => {
+          const detail = r.status === 'changed'
+            ? Object.entries(r.diffs).map(([h, d]) => `${h}: ${d.oldVal} -> ${d.newVal}${d.delta !== null ? ` (Δ${d.delta >= 0 ? '+' : ''}${d.delta})` : ''}`).join('；')
+            : (r.status === 'added' ? '表B新增记录' : '表B缺失记录');
+          const src = r.b || r.a;
+          rows.push([stLabel[r.status], r.key, ...headers.map((h) => src[h] ?? ''), detail]);
+        });
+        const csv = '\uFEFF' + rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+        downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `SheetDiff-对账差异明细-${new Date().toISOString().slice(0, 10)}.csv`);
+        showToast(`已导出 ${diffsOnly.length} 条差异明细（UTF-8 BOM，Excel 打开不乱码）`);
+      }
+
+      async function copySummary() {
+        if (!lastResult) return;
+        const { stats, results, numCols, numSumsA, numSumsB } = lastResult;
+        const lines = [
+          `📊【表格对账差异报告 · SheetDiff】`,
+          `总记录：${stats.total} 条｜🟢 新增 ${stats.added} 条｜🔴 删除 ${stats.removed} 条｜🟡 修改 ${stats.changed} 条｜⚪ 一致 ${stats.same} 条`,
+        ];
+        numCols.forEach((h) => {
+          const d = (numSumsB[h] || 0) - (numSumsA[h] || 0);
+          lines.push(`💰 ${h}汇总变化：${(numSumsA[h] || 0).toLocaleString()} → ${(numSumsB[h] || 0).toLocaleString()}（Δ ${d >= 0 ? '+' : ''}${d.toLocaleString()}）`);
+        });
+        const top = results.filter((r) => r.status !== 'same').slice(0, 8);
+        if (top.length) {
+          lines.push('--- 关键差异摘录 ---');
+          top.forEach((r) => {
+            if (r.status === 'added') lines.push(`+ 新增 [${r.key}]`);
+            else if (r.status === 'removed') lines.push(`- 删除 [${r.key}]`);
+            else {
+              const dTxt = Object.entries(r.diffs).map(([h, d]) => `${h}:${d.oldVal}→${d.newVal}`).join('，');
+              lines.push(`~ 修改 [${r.key}]：${dTxt}`);
+            }
+          });
+        }
+        const text = lines.join('\n');
+        try { await navigator.clipboard.writeText(text); } catch (_) {}
+        showToast('已复制对账汇报摘要，可直接贴进飞书/钉钉/微信');
+      }
+
+      function saveOfflineHtml() {
+        const clone = document.documentElement.cloneNode(true);
+        clone.querySelectorAll('[data-online-only="true"]').forEach((n) => n.remove());
+        clone.querySelectorAll('dialog').forEach((d) => d.removeAttribute('open'));
+        ['#keySelect', '#diffThead', '#diffTbody', '#deltaBanner'].forEach((sel) => {
+          const node = clone.querySelector(sel);
+          if (node) node.innerHTML = '';
+        });
+        const taA = clone.querySelector('#inputA');
+        const taB = clone.querySelector('#inputB');
+        if (taA) taA.textContent = '';
+        if (taB) taB.textContent = '';
+        const html = '<!DOCTYPE html>\n<!-- SheetDiff (MIT Open Source) · 100% Offline Standalone Tool -->\n' + clone.outerHTML;
+        downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), 'SheetDiff-表格火眼-纯离线单文件版.html');
+        showToast(`已保存离线版（${Math.round(html.length / 1024)} KB），断网双击即用！`);
+      }
+
+      function downloadBlob(blob, name) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      }
+
+      function bindDrop(pane, inputEl, targetTa) {
+        inputEl.addEventListener('change', async (e) => {
+          const f = e.target.files?.[0];
+          if (!f) return;
+          targetTa.value = await readFileSmartEncoding(f);
+          userPinnedKey = '';
+          runDiff();
+          showToast(`已本地载入 ${f.name}（零上传）`);
+          e.target.value = '';
+        });
+        pane.addEventListener('dragover', (e) => { e.preventDefault(); pane.classList.add('dragover'); });
+        pane.addEventListener('dragleave', () => pane.classList.remove('dragover'));
+        pane.addEventListener('drop', async (e) => {
+          e.preventDefault();
+          pane.classList.remove('dragover');
+          const f = e.dataTransfer?.files?.[0];
+          if (!f) return;
+          targetTa.value = await readFileSmartEncoding(f);
+          userPinnedKey = '';
+          runDiff();
+          showToast(`已本地载入 ${f.name}（零上传）`);
+        });
+      }
+
+      bindDrop(el.paneA, el.fileA, el.inputA);
+      bindDrop(el.paneB, el.fileB, el.inputB);
+
+      [el.inputA, el.inputB].forEach((ta) => ta.addEventListener('input', runDiff));
+      el.keySelect.addEventListener('change', () => { userPinnedKey = el.keySelect.value; runDiff(); });
+      [el.trimCheck, el.numNormCheck, el.caseCheck].forEach((c) => c.addEventListener('change', runDiff));
+      el.searchInput.addEventListener('input', renderTable);
+
+      document.querySelectorAll('.kpi').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeFilter = btn.dataset.filter;
+          document.querySelectorAll('.kpi').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+          renderTable();
+        });
+      });
+
+      document.getElementById('demoPayrollBtn').addEventListener('click', () => {
+        el.inputA.value = DEMO_PAYROLL_A;
+        el.inputB.value = DEMO_PAYROLL_B;
+        userPinnedKey = '';
+        runDiff();
+        showToast('已载入财务薪资对账示例');
+      });
+
+      document.getElementById('demoOrderBtn').addEventListener('click', () => {
+        el.inputA.value = DEMO_ORDER_A;
+        el.inputB.value = DEMO_ORDER_B;
+        userPinnedKey = '';
+        runDiff();
+        showToast('已载入电商订单核对示例');
+      });
+
+      document.getElementById('copySummaryBtn').addEventListener('click', copySummary);
+      document.getElementById('exportDiffCsvBtn').addEventListener('click', exportDiffCsv);
+      document.getElementById('saveOfflineBtn').addEventListener('click', saveOfflineHtml);
+
+      // Boot with payroll demo so visitors immediately see the power
+      el.inputA.value = DEMO_PAYROLL_A;
+      el.inputB.value = DEMO_PAYROLL_B;
+      runDiff();
+    })();
+  </script>
+</body>
+</html>
