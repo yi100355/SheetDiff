@@ -7,7 +7,7 @@
 [![Zero Upload](https://img.shields.io/badge/Privacy-100%25_Local_Offline-4ade80.svg)](#)
 [![Single File](https://img.shields.io/badge/Standalone-~36KB_HTML-f6c462.svg)](https://github.com/yi100355/SheetDiff/releases)
 
-- 🚀 **在线免安装即用（零数据上传）**：https://htmlpreview.github.io/?https://github.com/yi100355/SheetDiff/blob/main/index.html
+- 🚀 **在线免安装即用（零数据上传）**：https://yi100355.github.io/SheetDiff/
 - 📦 **离线单文件直下（双击永久断网用）**：[Releases v1.0.0 (`SheetDiff-Offline.html`)](https://github.com/yi100355/SheetDiff/releases/tag/v1.0.0)
 - ✨ **姐妹项目 · 3D 离线年会抽奖神器**：[NebulaDraw](https://github.com/yi100355/NebulaDraw)
 
