@@ -995,7 +995,7 @@
         if (taB) taB.textContent = '';
         const html = '<!DOCTYPE html>\n<!-- SheetDiff (MIT Open Source) · 100% Offline Standalone Tool -->\n' + clone.outerHTML;
         downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), 'SheetDiff-表格火眼-纯离线单文件版.html');
-        showToast(`已保存离线版（${Math.round(html.length / 1024)} KB），断网双击即用！`);
+        showToast(`已保存纯净离线版（${Math.round(html.length / 1024)} KB）！若帮到了你，欢迎点右上角投喂 ¥1 猫粮 🐱`);
       }
 
       function downloadBlob(blob, name) {
